@@ -2,7 +2,7 @@
  * Lead form copy in English, Spanish and Armenian.
  *
  * The Spanish and Armenian strings are machine drafts. A language is offered
- * to visitors only after bilingual staff set `reviewed` to true for it, because
+ * to visitors only after bilingual staff set `REVIEWED` to true for it, because
  * this text includes the attorney-client disclaimer. See docs/lead-form-translation-review.md.
  */
 import { FEE_TERMS } from "../site.ts";

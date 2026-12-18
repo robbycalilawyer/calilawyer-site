@@ -71,6 +71,8 @@ export interface SubmitConfig {
   cmsUrl?: string;
   netlifyUrl: string;
   fetchFn: typeof fetch;
+  /** Aborts a hung CMS post so the Netlify fallback still runs. */
+  cmsTimeoutMs?: number;
   newId: () => string;
 }
 
@@ -80,8 +82,14 @@ async function post(
   fetchFn: typeof fetch,
   url: string,
   body: string,
+  timeoutMs?: number,
 ): Promise<void> {
-  const res = await fetchFn(url, { method: "POST", headers: FORM_HEADERS, body });
+  const res = await fetchFn(url, {
+    method: "POST",
+    headers: FORM_HEADERS,
+    body,
+    signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+  });
   if (!res.ok) throw new Error(`Request failed (${res.status})`);
 }
 
@@ -96,7 +104,12 @@ export async function submitLead(
 ): Promise<Delivery> {
   if (cfg.cmsUrl) {
     try {
-      await post(cfg.fetchFn, cfg.cmsUrl, cmsBody(lead, cfg.newId()));
+      await post(
+        cfg.fetchFn,
+        cfg.cmsUrl,
+        cmsBody(lead, cfg.newId()),
+        cfg.cmsTimeoutMs ?? 8000,
+      );
       return "cms";
     } catch {
       // Fall through to Netlify Forms.

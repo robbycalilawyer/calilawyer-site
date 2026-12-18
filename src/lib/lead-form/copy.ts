@@ -5,6 +5,8 @@
  * to visitors only after bilingual staff set `reviewed` to true for it, because
  * this text includes the attorney-client disclaimer. See docs/lead-form-translation-review.md.
  */
+import { FEE_TERMS } from "../site.ts";
+
 export type LeadLanguage = "en" | "es" | "hy";
 
 export const LEAD_LANGUAGES: readonly LeadLanguage[] = ["en", "es", "hy"];
@@ -92,7 +94,7 @@ export const LEAD_COPY: Record<LeadLanguage, LeadCopy> = {
     detailsPlaceholder: "A few sentences about your situation.",
     submit: "Request my free consultation",
     sending: "Sending…",
-    feeTerms: "We handle cases on contingency.",
+    feeTerms: FEE_TERMS,
     disclaimer:
       "Free consultation. Submitting this form doesn’t create an attorney-client relationship.",
     successTitle: "Request received",

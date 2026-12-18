@@ -6,6 +6,7 @@ import {
   LEAD_COPY,
   LEAD_LANGUAGES,
   offeredLanguages,
+  REVIEWED,
   type LeadLanguage,
 } from "../src/lib/lead-form/copy.ts";
 import { submitLead, type Lead } from "../src/lib/lead-form/submit.ts";
@@ -176,6 +177,27 @@ test("a CMS network failure falls back to Netlify Forms", async () => {
   assert.equal(calls.length, 2);
 });
 
+test("a hung CMS post is aborted and the lead goes to Netlify Forms", async () => {
+  const calls: string[] = [];
+  const fetchFn = ((url: string, init: RequestInit) => {
+    calls.push(url);
+    if (url !== CMS) return Promise.resolve({ ok: true, status: 200 } as Response);
+    // Settles only when the caller's signal aborts, like a CMS that never answers.
+    return new Promise((_, reject) =>
+      init.signal?.addEventListener("abort", () => reject(init.signal!.reason)),
+    );
+  }) as unknown as typeof fetch;
+  const via = await submitLead(lead(filled, "injury", "en"), {
+    cmsUrl: CMS,
+    netlifyUrl: NETLIFY,
+    fetchFn,
+    cmsTimeoutMs: 20,
+    newId: () => "s",
+  });
+  assert.equal(via, "netlify");
+  assert.deepEqual(calls, [CMS, NETLIFY]);
+});
+
 test("when neither destination accepts the lead, submitLead rejects", async () => {
   const { fetchFn } = fakeFetch({ [CMS]: 500, [NETLIFY]: 503 });
   await assert.rejects(
@@ -189,6 +211,7 @@ test("when neither destination accepts the lead, submitLead rejects", async () =
 });
 
 test("translations stay hidden until bilingual staff review them", () => {
-  assert.deepEqual(offeredLanguages(false), ["en"]);
-  assert.deepEqual(offeredLanguages(true), ["en", "es", "hy"]);
+  assert.ok(offeredLanguages(false).includes("en"));
+  assert.ok(offeredLanguages(false).every((l) => REVIEWED[l]));
+  assert.deepEqual(offeredLanguages(true), LEAD_LANGUAGES);
 });

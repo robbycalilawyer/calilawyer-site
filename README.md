@@ -67,7 +67,10 @@ url-encoded fields to that CMS intake webhook (`/api/webhooks/intake/<token>`).
 Only if that post fails does it post to `/__forms.html` as Netlify form `lead`.
 With the variable unset, it posts to Netlify Forms only. Remove the fallback
 once the CMS intake is live. The CMS endpoint must allow cross-origin posts
-from this site, or the browser will treat every CMS post as failed.
+from this site, or the browser will treat every CMS post as failed. The intake
+token is part of that URL, so it ships in the public JavaScript bundle: use a
+token for this website only. Leads sent to the CMS skip Netlify's spam
+filtering, so the CMS route has to handle spam.
 
 Netlify Forms still needs form detection enabled and an email notification, or
 submissions are not delivered. `public/__forms.html` is the static form Netlify

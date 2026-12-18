@@ -17,6 +17,10 @@ npm run lint
 npm run build    # static export to ./out
 ```
 
+[CI](.github/workflows/ci.yml) installs dependencies with `npm ci`, then runs
+lint, build, and static HTML verification. The site checks don't use editor or
+agent skills, so CI doesn't install them.
+
 ## Structure
 
 ```

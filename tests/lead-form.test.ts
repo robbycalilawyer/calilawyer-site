@@ -178,6 +178,9 @@ test("a CMS network failure falls back to Netlify Forms", async () => {
 });
 
 test("a hung CMS post is aborted and the lead goes to Netlify Forms", async () => {
+  // AbortSignal.timeout's timer is unref'd, so without a ref'd timer Node can
+  // exit the test process while the abort is still pending.
+  const keepAlive = setTimeout(() => {}, 5000);
   const calls: string[] = [];
   const fetchFn = ((url: string, init: RequestInit) => {
     calls.push(url);
@@ -194,6 +197,7 @@ test("a hung CMS post is aborted and the lead goes to Netlify Forms", async () =
     cmsTimeoutMs: 20,
     newId: () => "s",
   });
+  clearTimeout(keepAlive);
   assert.equal(via, "netlify");
   assert.deepEqual(calls, [CMS, NETLIFY]);
 });

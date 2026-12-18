@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { LeadCopy } from "@/lib/lead-form/copy";
 
 export type CaseType = "Lemon Law" | "Personal Injury" | "Not Sure";
 export type Ownership = "" | "purchase" | "lease";
@@ -10,10 +11,12 @@ interface ExtraProps {
   inputCls: string;
   errorCls: (key: string) => string;
   errorText: (key: string) => ReactNode;
+  copy: LeadCopy;
 }
 
 export function CaseTypeField({
   uid,
+  copy,
   labelCls,
   inputCls,
   value,
@@ -25,7 +28,7 @@ export function CaseTypeField({
   return (
     <div>
       <label htmlFor={`${uid}-caseType`} className={labelCls}>
-        Case type
+        {copy.caseType}
       </label>
       <select
         id={`${uid}-caseType`}
@@ -34,9 +37,9 @@ export function CaseTypeField({
         onChange={(event) => onChange(event.target.value as CaseType)}
         className={inputCls}
       >
-        <option value="Not Sure">Not sure</option>
-        <option value="Personal Injury">Personal injury</option>
-        <option value="Lemon Law">Lemon law</option>
+        <option value="Not Sure">{copy.caseTypeOptions.notSure}</option>
+        <option value="Personal Injury">{copy.caseTypeOptions.injury}</option>
+        <option value="Lemon Law">{copy.caseTypeOptions.lemon}</option>
       </select>
     </div>
   );
@@ -44,6 +47,7 @@ export function CaseTypeField({
 
 export function LemonFields({
   uid,
+  copy,
   isDark,
   labelCls,
   inputCls,
@@ -71,7 +75,7 @@ export function LemonFields({
     <div className="space-y-5">
       <div>
         <label htmlFor={`${uid}-vehicle`} className={labelCls}>
-          Year, make, and model
+          {copy.vehicle}
         </label>
         <input
           id={`${uid}-vehicle`}
@@ -81,14 +85,14 @@ export function LemonFields({
           aria-invalid={errorCls("vehicle") !== ""}
           aria-describedby={errorCls("vehicle") ? `${uid}-vehicle-error` : undefined}
           className={`${inputCls} ${errorCls("vehicle")}`}
-          placeholder="2023 Ford F-150"
+          placeholder={copy.vehiclePlaceholder}
         />
         {errorText("vehicle")}
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <label htmlFor={`${uid}-ownership`} className={labelCls}>
-            Purchase or lease
+            {copy.ownership}
           </label>
           <select
             id={`${uid}-ownership`}
@@ -98,15 +102,15 @@ export function LemonFields({
             aria-invalid={errorCls("ownership") !== ""}
             className={`${inputCls} ${errorCls("ownership")}`}
           >
-            <option value="">Select</option>
-            <option value="purchase">Purchased</option>
-            <option value="lease">Leased</option>
+            <option value="">{copy.select}</option>
+            <option value="purchase">{copy.purchased}</option>
+            <option value="lease">{copy.leased}</option>
           </select>
           {errorText("ownership")}
         </div>
         <div>
           <label htmlFor={`${uid}-repairVisits`} className={labelCls}>
-            Repair visits
+            {copy.repairVisits}
           </label>
           <select
             id={`${uid}-repairVisits`}
@@ -116,16 +120,16 @@ export function LemonFields({
             aria-invalid={errorCls("repairVisits") !== ""}
             className={`${inputCls} ${errorCls("repairVisits")}`}
           >
-            <option value="">Select</option>
-            <option value="1-2">1-2 visits</option>
-            <option value="3+">3 or more visits</option>
+            <option value="">{copy.select}</option>
+            <option value="1-2">{copy.visitsLow}</option>
+            <option value="3+">{copy.visitsHigh}</option>
           </select>
           {errorText("repairVisits")}
         </div>
       </div>
       <div>
         <label htmlFor={`${uid}-daysOut`} className={labelCls}>
-          Days out of service
+          {copy.daysOut}
         </label>
         <select
           id={`${uid}-daysOut`}
@@ -135,9 +139,9 @@ export function LemonFields({
           aria-invalid={errorCls("daysOut") !== ""}
           className={`${inputCls} ${errorCls("daysOut")}`}
         >
-          <option value="">Select</option>
-          <option value="under-30">Fewer than 30 days</option>
-          <option value="30-plus">30 days or more</option>
+          <option value="">{copy.select}</option>
+          <option value="under-30">{copy.daysLow}</option>
+          <option value="30-plus">{copy.daysHigh}</option>
         </select>
         {errorText("daysOut")}
       </div>
@@ -147,10 +151,10 @@ export function LemonFields({
         }`}
       >
         <p className={`font-semibold ${isDark ? "text-white" : "text-ink"}`}>
-          Repair orders
+          {copy.repairOrdersTitle}
         </p>
         <p className="mt-1">
-          Bring the dealer invoices to the consultation.
+          {copy.repairOrdersBody}
         </p>
       </div>
     </div>

@@ -58,13 +58,29 @@ Components reference tokens only.
 
 ## Lead form
 
-`LeadForm` posts url-encoded fields to `/__forms.html` as Netlify form `lead`.
-Success is shown only after a 2xx response. A failed post tells the visitor to
-call (310) 331-0310. `public/__forms.html` is the static form Netlify detects
-at deploy, and it is `noindex`. After the site is imported, enable form
-detection in Netlify and set an email notification, or submissions are not
-delivered. Lemon-law forms collect vehicle facts. The repair-order upload is a
-labeled placeholder.
+`LeadForm` is offered in English, Spanish, and Armenian. The visitor's choice is
+sent as `language` (`en`, `es`, `hy`). Copy lives in `src/lib/lead-form/copy.ts`;
+posting and fallback logic in `src/lib/lead-form/submit.ts`.
+
+Delivery: if `NEXT_PUBLIC_CMS_INTAKE_URL` is set at build time, the form posts
+url-encoded fields to that CMS intake webhook (`/api/webhooks/intake/<token>`).
+Only if that post fails does it post to `/__forms.html` as Netlify form `lead`.
+With the variable unset, it posts to Netlify Forms only. Remove the fallback
+once the CMS intake is live. The CMS endpoint must allow cross-origin posts
+from this site, or the browser will treat every CMS post as failed.
+
+Netlify Forms still needs form detection enabled and an email notification, or
+submissions are not delivered. `public/__forms.html` is the static form Netlify
+detects at deploy, and it is `noindex`. Success is shown only after a 2xx
+response from one destination. When both fail, the visitor is told to call
+(310) 331-0310. Lemon-law forms collect vehicle facts. The repair-order upload
+is a labeled placeholder.
+
+The Spanish and Armenian text is machine-drafted and hidden from visitors
+until bilingual staff review it: see
+[docs/lead-form-translation-review.md](docs/lead-form-translation-review.md).
+`NEXT_PUBLIC_SHOW_UNREVIEWED_FORM_LANGUAGES=1` shows the drafts for review and
+testing. `npm test` runs the form tests in each language.
 
 ## Approved firm facts
 

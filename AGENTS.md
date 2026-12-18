@@ -10,4 +10,4 @@ CaliLawyer.com is a statically exported Next.js marketing site. Start with [READ
 - `scripts/`: HTML verification and other project scripts.
 - `.github/workflows/ci.yml`: the authoritative CI sequence and Node version.
 
-Use `npm ci` to install dependencies. For the checks CI runs, follow `.github/workflows/ci.yml`: install taste-skill, lint, build, then verify the exported HTML. There is no test script in `package.json`.
+Use `npm ci` to install dependencies. Follow `.github/workflows/ci.yml` for the authoritative CI steps. There is no test script in `package.json`.

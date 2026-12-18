@@ -1,14 +1,20 @@
 "use client";
 
 import { useId, useState } from "react";
-import { FEE_TERMS, SITE } from "@/lib/site";
-import { Button } from "./Button";
+import { SITE } from "@/lib/site";
 import {
-  CaseTypeField,
-  LemonFields,
-  type CaseType,
-  type Ownership,
-} from "./LeadFormExtras";
+  LEAD_COPY,
+  offeredLanguages,
+  type LeadLanguage,
+} from "@/lib/lead-form/copy";
+import { submitLead } from "@/lib/lead-form/submit";
+import {
+  validateLead,
+  type FieldErrors,
+  type LeadFields as Fields,
+} from "@/lib/lead-form/validate";
+import { Button } from "./Button";
+import { CaseTypeField, LemonFields } from "./LeadFormExtras";
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -16,18 +22,6 @@ interface LeadFormProps {
   /** Which funnel this form belongs to — pre-fills the case-type. */
   practice?: "injury" | "lemon-law" | "general";
   tone?: "light" | "dark";
-}
-
-interface Fields {
-  name: string;
-  phone: string;
-  email: string;
-  details: string;
-  caseType: CaseType;
-  vehicle: string;
-  ownership: Ownership;
-  repairVisits: string;
-  daysOut: string;
 }
 
 const EMPTY: Fields = {
@@ -42,40 +36,22 @@ const EMPTY: Fields = {
   daysOut: "",
 };
 
-type FieldErrors = Partial<Record<keyof Fields, string>>;
-
-function validate(f: Fields, practice: LeadFormProps["practice"]): FieldErrors {
-  const e: FieldErrors = {};
-  if (!f.name.trim()) e.name = "Please enter your name.";
-  const phoneDigits = f.phone.replace(/\D/g, "");
-  if (!f.phone.trim()) e.phone = "Please enter a phone number.";
-  else if (phoneDigits.length < 10)
-    e.phone = "Enter a 10-digit phone number.";
-  if (!f.email.trim()) e.email = "Please enter an email address.";
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))
-    e.email = "Enter a valid email address.";
-  if (practice === "lemon-law") {
-    if (!f.vehicle.trim()) e.vehicle = "Enter the year, make, and model.";
-    if (!f.ownership) e.ownership = "Tell us whether you purchased or leased.";
-    if (!f.repairVisits) e.repairVisits = "Select the approximate repair visits.";
-    if (!f.daysOut) e.daysOut = "Select how long it has been out of service.";
-  }
-  return e;
-}
-
-const PRACTICE_LABEL: Record<NonNullable<LeadFormProps["practice"]>, string> = {
-  injury: "Personal injury",
-  "lemon-law": "Lemon law",
-  general: "General inquiry",
-};
+// Inlined at build time. Unset means the CMS isn't live yet and the form posts
+// to Netlify Forms only.
+const CMS_INTAKE_URL = process.env.NEXT_PUBLIC_CMS_INTAKE_URL || undefined;
+const LANGUAGES = offeredLanguages(
+  process.env.NEXT_PUBLIC_SHOW_UNREVIEWED_FORM_LANGUAGES === "1",
+);
 
 export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps) {
   const [fields, setFields] = useState<Fields>(EMPTY);
+  const [language, setLanguage] = useState<LeadLanguage>("en");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<Status>("idle");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const uid = useId();
   const isDark = tone === "dark";
+  const copy = LEAD_COPY[language];
 
   function update<K extends keyof Fields>(key: K, value: Fields[K]) {
     setFields((f) => ({ ...f, [key]: value }));
@@ -83,9 +59,24 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
     setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
   }
 
+  function chooseLanguage(next: LeadLanguage) {
+    setLanguage(next);
+    // Shown errors and the send error are text, so re-render them in the new language.
+    const nextCopy = LEAD_COPY[next];
+    const found = validateLead(fields, practice, nextCopy);
+    setErrors((shown) =>
+      Object.fromEntries(
+        Object.keys(shown)
+          .filter((k) => shown[k as keyof Fields])
+          .map((k) => [k, found[k as keyof Fields]]),
+      ),
+    );
+    if (submitError) setSubmitError(nextCopy.submitError(SITE.phoneDisplay));
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const found = validate(fields, practice);
+    const found = validateLead(fields, practice, copy);
     setErrors(found);
     if (Object.keys(found).length > 0) {
       // Move focus to the first field with an error.
@@ -97,36 +88,21 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
     setStatus("loading");
     setSubmitError(null);
 
-    const body = new URLSearchParams({
-      "form-name": "lead",
-      "bot-field": "",
-      name: fields.name,
-      phone: fields.phone,
-      email: fields.email,
-      details: fields.details,
-      caseType: fields.caseType,
-      vehicle: fields.vehicle,
-      ownership: fields.ownership,
-      repairVisits: fields.repairVisits,
-      daysOut: fields.daysOut,
-      practice:
-        practice === "general" ? fields.caseType : PRACTICE_LABEL[practice],
-    });
-
     try {
-      const res = await fetch("/__forms.html", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
-      });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      await submitLead(
+        { fields, practice, language },
+        {
+          cmsUrl: CMS_INTAKE_URL,
+          netlifyUrl: "/__forms.html",
+          fetchFn: (input, init) => fetch(input, init),
+          newId: () => crypto.randomUUID(),
+        },
+      );
       setStatus("success");
       setFields(EMPTY);
     } catch {
       setStatus("error");
-      setSubmitError(
-        `We couldn't send your request. Call ${SITE.phoneDisplay} or try again.`,
-      );
+      setSubmitError(copy.submitError(SITE.phoneDisplay));
     }
   }
 
@@ -135,6 +111,7 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
     return (
       <div
         role="status"
+        lang={language}
         className={`rounded-[var(--radius-lg)] border p-8 ${
           isDark
             ? "on-dark border-charcoal bg-charcoal text-bone"
@@ -155,11 +132,10 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
         <h3
           className={`h-card mt-5 ${isDark ? "text-white" : "text-ink"}`}
         >
-          Request received
+          {copy.successTitle}
         </h3>
         <p className="mt-3 text-base leading-relaxed">
-          We got the request. Someone from the office will be in touch.
-          This doesn’t create an attorney-client relationship.
+          {copy.successBody}
         </p>
         <div className="mt-6">
           <Button
@@ -167,7 +143,7 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
             onDark={isDark}
             onClick={() => setStatus("idle")}
           >
-            Submit another request
+            {copy.another}
           </Button>
         </div>
       </div>
@@ -203,15 +179,46 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
     <form
       onSubmit={onSubmit}
       noValidate
+      lang={language}
       className={`rounded-[var(--radius-lg)] border p-6 md:p-8 ${
         isDark ? "on-dark border-charcoal bg-charcoal" : "border-bone bg-white"
       }`}
     >
       <div className="space-y-5">
+        {LANGUAGES.length > 1 ? (
+          <div
+            role="group"
+            aria-label={copy.languageLabel}
+            className="flex flex-wrap gap-2"
+          >
+            {LANGUAGES.map((l) => {
+              const active = l === language;
+              return (
+                <button
+                  key={l}
+                  type="button"
+                  lang={l}
+                  aria-pressed={active}
+                  onClick={() => chooseLanguage(l)}
+                  className={`rounded-[var(--radius-pill)] border px-4 py-1.5 text-sm font-semibold transition-colors duration-[var(--motion-fast)] ${
+                    active
+                      ? "border-gold bg-gold text-ink"
+                      : isDark
+                        ? "on-dark border-bone/40 text-bone"
+                        : "border-bone text-ink"
+                  }`}
+                >
+                  {LEAD_COPY[l].nativeName}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
         {/* Name */}
         <div>
           <label htmlFor={`${uid}-name`} className={labelCls}>
-            Full name
+            {copy.fullName}
           </label>
           <input
             id={`${uid}-name`}
@@ -223,7 +230,7 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
             aria-invalid={!!errors.name}
             aria-describedby={errors.name ? `${uid}-name-error` : undefined}
             className={`${inputBase} ${errors.name ? errRing : ""}`}
-            placeholder="Jordan Rivera"
+            placeholder={copy.fullNamePlaceholder}
           />
           {fieldError("name")}
         </div>
@@ -232,7 +239,7 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor={`${uid}-phone`} className={labelCls}>
-              Phone
+              {copy.phone}
             </label>
             <input
               id={`${uid}-phone`}
@@ -251,7 +258,7 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
           </div>
           <div>
             <label htmlFor={`${uid}-email`} className={labelCls}>
-              Email
+              {copy.email}
             </label>
             <input
               id={`${uid}-email`}
@@ -273,6 +280,7 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
         {practice === "general" ? (
           <CaseTypeField
             uid={uid}
+            copy={copy}
             isDark={isDark}
             labelCls={labelCls}
             inputCls={inputBase}
@@ -286,6 +294,7 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
         {practice === "lemon-law" ? (
           <LemonFields
             uid={uid}
+            copy={copy}
             isDark={isDark}
             labelCls={labelCls}
             inputCls={inputBase}
@@ -305,9 +314,9 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
         {/* Details */}
         <div>
           <label htmlFor={`${uid}-details`} className={labelCls}>
-            What happened?{" "}
+            {copy.details}{" "}
             <span className={isDark ? "text-bone/60" : "text-ink/50"}>
-              (optional)
+              {copy.optional}
             </span>
           </label>
           <textarea
@@ -317,7 +326,7 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
             value={fields.details}
             onChange={(e) => update("details", e.target.value)}
             className={`${inputBase} resize-y`}
-            placeholder="A few sentences about your situation."
+            placeholder={copy.detailsPlaceholder}
           />
         </div>
 
@@ -342,7 +351,7 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
           loading={status === "loading"}
           className="w-full"
         >
-          {status === "loading" ? "Sending…" : "Request my free consultation"}
+          {status === "loading" ? copy.sending : copy.submit}
         </Button>
 
         <p
@@ -350,8 +359,7 @@ export function LeadForm({ practice = "general", tone = "light" }: LeadFormProps
             isDark ? "text-bone" : "text-charcoal"
           }`}
         >
-          {FEE_TERMS} Free consultation. Submitting this form doesn’t create an
-          attorney-client relationship.
+          {copy.feeTerms} {copy.disclaimer}
         </p>
       </div>
     </form>
